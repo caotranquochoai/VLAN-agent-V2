@@ -1,5 +1,5 @@
 param(
-  [string]$Version = "0.0.8",
+  [string]$Version = "0.1.0",
   [string]$OutDir = "dist-release"
 )
 
@@ -24,11 +24,19 @@ Pop-Location
 
 Write-Host "==> Building Linux amd64 binary"
 Push-Location $Root
+$env:CGO_ENABLED = "0"
 $env:GOOS = "linux"
 $env:GOARCH = "amd64"
-go build -trimpath -ldflags "-s -w" -o (Join-Path $PackageDir "proxy-client-manager") ./cmd/proxy-client-manager
+go build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o (Join-Path $PackageDir "proxy-client-manager") ./cmd/proxy-client-manager
+$buildExit = $LASTEXITCODE
+Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue
 Remove-Item Env:GOOS -ErrorAction SilentlyContinue
 Remove-Item Env:GOARCH -ErrorAction SilentlyContinue
+if ($buildExit -ne 0) {
+  Pop-Location
+  throw "Failed to build proxy-client-manager (exit $buildExit)"
+}
+Copy-Item -Force (Join-Path $PackageDir "proxy-client-manager") (Join-Path $Root "proxy-client-manager")
 Pop-Location
 
 Write-Host "==> Copying runtime assets"
